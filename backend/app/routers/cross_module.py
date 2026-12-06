@@ -7,6 +7,7 @@ from fastapi import APIRouter
 
 from app.store import store
 from app.services import SERVICES
+from app.services import reconciliation
 
 router = APIRouter(prefix="/api/cross", tags=["跨模块聚合"])
 
@@ -268,6 +269,7 @@ def management_chain() -> dict[str, Any]:
     drills = _rows("emergency_drill")
     archives = _rows("hydrology_archive")
     services = _rows("public_service")
+    taken_at = reconciliation.metrics_for_module("public_service")["as_of"]
 
     return {
         "chain": "管理链路",
@@ -278,6 +280,7 @@ def management_chain() -> dict[str, Any]:
                 "name": "仪器校准",
                 "entity": "校准记录",
                 "total": len(calibs),
+                "as_of": taken_at,
                 "by_status": {
                     "合格": sum(1 for c in calibs if c.get("status") == "合格"),
                     "不合格": sum(1 for c in calibs if c.get("status") == "不合格"),
@@ -293,6 +296,7 @@ def management_chain() -> dict[str, Any]:
                 "name": "应急演练",
                 "entity": "演练记录",
                 "total": len(drills),
+                "as_of": taken_at,
                 "by_status": {
                     "计划中": sum(1 for d in drills if d.get("status") == "计划中"),
                     "已准备": sum(1 for d in drills if d.get("status") == "已准备"),
@@ -308,6 +312,7 @@ def management_chain() -> dict[str, Any]:
                 "name": "资料整编",
                 "entity": "整编档案",
                 "total": len(archives),
+                "as_of": taken_at,
                 "by_status": {
                     "待整编": sum(1 for a in archives if a.get("status") == "待整编"),
                     "整编中": sum(1 for a in archives if a.get("status") == "整编中"),
@@ -317,12 +322,14 @@ def management_chain() -> dict[str, Any]:
                 },
                 "abnormal": sum(1 for a in archives if a.get("abnormal")),
                 "items": [{"id": a["id"], "整编项目": a.get("整编项目"), "整编年度": a.get("整编年度"), "status": a["status"]} for a in archives],
+                "reconciliation": reconciliation.metrics_for_module("hydrology_archive"),
             },
             {
                 "module": "public_service",
                 "name": "公众服务",
                 "entity": "服务记录",
                 "total": len(services),
+                "as_of": taken_at,
                 "by_status": {
                     "待受理": sum(1 for s in services if s.get("status") == "待受理"),
                     "已受理": sum(1 for s in services if s.get("status") == "已受理"),
@@ -332,6 +339,7 @@ def management_chain() -> dict[str, Any]:
                 },
                 "abnormal": sum(1 for s in services if s.get("abnormal")),
                 "items": [{"id": s["id"], "服务内容": s.get("服务内容"), "服务对象": s.get("服务对象"), "status": s["status"]} for s in services],
+                "reconciliation": reconciliation.metrics_for_module("public_service"),
             },
         ],
         "summary": {
